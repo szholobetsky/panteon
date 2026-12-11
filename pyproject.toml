@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "panteon"
+version = "0.1.0"
+description = "The SIMARGL pantheon in one install: vyrii, alkonost, khors, simargl, magura, boyan, gamayun, svitovyd, mokosh, 1bcoder, yasna, radogast, syryn - and `panteon update` / `panteon status` for every copy (pip, venv, pipx)."
+requires-python = ">=3.10"
+license = "MIT"
+readme = {file = "README.md", content-type = "text/markdown"}
+# No upper bounds and no exact versions: `panteon update` brings every tool to its latest release,
+# a new release of one tool needs no new panteon.
+dependencies = [
+    "vyrii>=0.1.28",
+    "alkonost>=0.1.2",
+    "khors>=0.1.0",
+    "simargl>=0.1.11",
+    "magura>=0.1.1",
+    "boyan>=0.1.0",
+    "gamayun-ontology>=0.1.2",
+    "svitovyd>=0.1.9",
+    "mokosh>=0.1.2",
+    "1bcoder>=0.1.34",
+    "yasna>=0.1.10",
+    "radogast>=0.1.10",
+    "syryn>=0.1.12; sys_platform == 'linux'",
+]
+
+[project.optional-dependencies]
+# the heavy parts: sentence-transformers / torch, gensim, MCP servers
+full = ["simargl[torch,mcp]", "boyan[masks]", "radogast[embed]"]
+dev = ["pytest>=7.0"]
+
+[project.urls]
+Homepage   = "https://github.com/szholobetsky/panteon"
+Repository = "https://github.com/szholobetsky/panteon"
+
+[project.scripts]
+panteon = "panteon.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["panteon*"]
