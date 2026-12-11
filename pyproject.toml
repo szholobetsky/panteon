@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "panteon"
-version = "0.1.0"
+version = "0.1.1"
 description = "The SIMARGL pantheon in one install: vyrii, alkonost, khors, simargl, magura, boyan, gamayun, svitovyd, mokosh, 1bcoder, yasna, radogast, syryn - and `panteon update` / `panteon status` for every copy (pip, venv, pipx)."
 requires-python = ">=3.10"
 license = "MIT"
