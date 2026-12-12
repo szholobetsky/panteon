@@ -3,7 +3,7 @@
 # panteon
 
 The SIMARGL pantheon in one install - thirteen tools for working on software with small local models -
-and three commands that keep every copy of them healthy: **status**, **update** and **doctor**.
+and four commands that keep every copy of them healthy: **install**, **status**, **update** and **doctor**.
 
 panteon writes no code of its own into the tools. It is a list of the tools (the package's dependencies)
 and a small command that finds every place they are installed on this computer and looks after each one
@@ -13,11 +13,15 @@ the way it was installed.
 
 ```
 pip install panteon          # every tool, one command
+panteon install              # only what this computer still lacks (pipx: the hidden commands)
 panteon status               # every copy of every tool here, against PyPI
 panteon update               # bring each copy up to the latest release, the way it was installed
 panteon doctor               # what this computer has and lacks: Python, PATH, Ollama's models, autostart
 ```
 
+- **install** looks for each tool's command and puts in only those it does not find - one missing tool
+  means one install. Into panteon's own environment; with pipx it also shows the commands
+  `pipx install panteon` keeps hidden.
 - **status** finds every Python environment that holds a tool - each tool's command on PATH (every copy,
   also one shadowed by another), the Python its launcher runs, pipx's venvs, panteon's own - and shows
   each tool's version there against the latest on PyPI.
@@ -44,11 +48,14 @@ install into it - use pipx:
 ```
 sudo apt install pipx
 pipx ensurepath                          # then open a new terminal
-pipx install --include-deps panteon
+pipx install panteon
+panteon install
 ```
 
-`--include-deps` matters: without it pipx makes only `panteon` itself a command, not `vyrii`, `simargl`
-and the rest.
+pipx makes only the main package's own command visible: after `pipx install panteon` every tool is in
+panteon's venv, but only `panteon` is a command. `panteon install` shows the rest (`pipx inject
+--include-apps`); `pipx install --include-deps panteon` does the same in one step. The commands stay
+pipx's: `pipx uninstall panteon` takes them away again.
 
 **The heavy parts** (sentence-transformers / torch for simargl's local models, gensim for boyan's
 translator, the MCP servers) are an extra:
@@ -73,6 +80,25 @@ Without them everything works through Ollama: simargl and radogast embed with an
 
 Every page listens on this computer only (127.0.0.1) until it is started with `--bind 0.0.0.0` - see
 "Open it to the network" in that tool's README. syryn (the Bluetooth beacon) is installed on Linux only.
+
+## panteon install
+
+```
+panteon install [-y] [--dry-run]
+```
+
+A tool counts as present when its command runs - any copy on PATH (also a tool installed on its own,
+`pipx install vyrii`, or a developer's clone), or in pipx's folder. Only the others are put in, into the
+environment panteon itself runs in:
+
+| panteon runs in | the tool is in it, no command | the tool is not there |
+|---|---|---|
+| pipx's venv | `pipx inject --include-apps --force panteon <tool>` | `pipx inject --include-apps panteon <tool>` |
+| a venv, conda, a Python of its own | its scripts folder is not on PATH: said, not changed | `<python> -m pip install <tool>` (`--user` when panteon is) |
+| a system Python the OS manages | nothing: `pipx install panteon`, then `panteon install` | the same |
+
+It shows the plan and asks first. `panteon status` and `panteon update` begin with one line while a tool's
+command is not found: `Not found on this computer: boyan, magura  -> panteon install`.
 
 ## panteon status
 
@@ -131,7 +157,7 @@ panteon doctor              # --json
 - **Python**: every environment holding a tool; Python older than 3.10; a tool in a system Python the OS
   manages; an editable install running from a git submodule copy; editable installs whose recorded version
   is older than their clone's; folders pip left half removed (`~name-x.y.dist-info`).
-- **PATH**: an installed tool whose command is not on PATH (pipx without `--include-deps`); pipx's folder
+- **PATH**: an installed tool whose command is not on PATH (`panteon install` shows it); pipx's folder
   not on PATH (`pipx ensurepath`); git (mokosh, svitovyd, boyan and vyrii's Git need it).
 - **Ollama**: every address the tools' own settings name (this computer, `$OLLAMA_HOST`, 1bcoder's
   `config.yml`, simargl's Settings, jev, radogast) - does it answer, and which models it has by class, read
@@ -176,7 +202,7 @@ panteon is one of fourteen tools that together form an **intellectual developmen
 | **[magura](https://github.com/szholobetsky/magura)** | The image of a term across the code, without a build — glossary term → code names → files; triangulation of simargl, gamayun, svitovyd, the glossary and boyan with each source's singles; a field traced through the layers |
 | **[boyan](https://github.com/szholobetsky/boyan)** | The project's own vocabulary — the names a project uses for its parts, learned from its files and task history without an LLM, and a translator (word2vec on the project) from anyone's words to those names and their files; magura's fifth, independent source |
 | **[khors](https://github.com/szholobetsky/khors)** | Markdown document editor inside vyrii and alkonost — write beside the chat, a small local model rewrites the selection or writes at the cursor (shown as a diff to accept), Save as md / ODT / ODP in a theme with formulas and diagrams as LibreOffice objects |
-| **[panteon](https://github.com/szholobetsky/panteon)** | The pantheon in one install — `pip install panteon` (Linux: `pipx install --include-deps panteon`) brings every tool; `panteon status` / `update` find every copy on the computer and update each the way it was installed; `panteon doctor` checks Python, PATH, Ollama's models by class and the autostart of vyrii and syryn |
+| **[panteon](https://github.com/szholobetsky/panteon)** | The pantheon in one install — `pip install panteon` (Linux: `pipx install panteon`, then `panteon install`) brings every tool; `panteon status` / `update` find every copy on the computer and update each the way it was installed; `panteon doctor` checks Python, PATH, Ollama's models by class and the autostart of vyrii and syryn |
 
 - **simargl** finds the code related to a task by vector search over the task history (embeddings).
 - **svitovyd** answers: *how is the code structured and what depends on what?*

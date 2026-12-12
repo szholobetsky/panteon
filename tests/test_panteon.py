@@ -159,7 +159,7 @@ def test_plan_pipx_without_pipx_falls_back_to_the_venvs_pip(monkeypatch):
 def test_plan_managed_system_python_is_never_touched():
     e = _env("managed", {"vyrii": {"version": "0.1.20"}})
     [st] = update.plan([e], LATEST)
-    assert st.command is None and "pipx install --include-deps panteon" in st.blocked
+    assert st.command is None and "pipx install panteon" in st.blocked and "panteon install" in st.blocked
 
 
 def test_plan_user_site_gets_user_flag():
@@ -276,3 +276,66 @@ def test_envs_submodule_and_stale_metadata(tmp_path):
     got = doctor.check_envs([e])
     assert any(f.level == "warn" and "submodule" in f.text for f in got)
     assert any(f.level == "note" and "vyrii 0.1.24->0.1.29" in f.text for f in got)
+
+
+# ── panteon install ──────────────────────────────────────────────────────────
+
+from panteon import install as inst
+from panteon.tools import BY_PACKAGE
+
+
+def _tools(*names):
+    return [BY_PACKAGE[n] for n in names]
+
+
+def test_install_wanted_platforms():
+    lin = {t.package for t in inst.wanted("linux")}
+    win = {t.package for t in inst.wanted("win32")}
+    assert "syryn" in lin and "syryn" not in win
+    assert "panteon" not in lin
+
+
+def test_install_pipx_only_what_is_lacking():
+    env = Env(python="py", prefix="/p/venvs/panteon", kind="pipx", pipx_name="panteon",
+              packages={"vyrii": {"version": "1"}, "boyan": {"version": "1"}})
+    has = lambda cmd: cmd == "vyrii"                       # vyrii runs; boyan hidden; magura absent
+    pl = inst.make_plan(env, _tools("vyrii", "boyan", "magura"), has, pipx="pipx")
+    assert pl.present == ["vyrii"] and pl.hidden == ["boyan"] and pl.absent == ["magura"]
+    assert pl.commands == [["pipx", "inject", "--include-apps", "panteon", "magura"],
+                           ["pipx", "inject", "--include-apps", "--force", "panteon", "boyan"]]
+
+
+def test_install_nothing_to_do():
+    env = Env(python="py", kind="pipx", pipx_name="panteon")
+    pl = inst.make_plan(env, _tools("vyrii", "boyan"), lambda c: True, pipx="pipx")
+    assert not pl.commands and not pl.blocked and pl.present == ["vyrii", "boyan"]
+
+
+def test_install_venv_pip_and_path_note():
+    env = Env(python="py", kind="venv", packages={"boyan": {"version": "1"}})
+    pl = inst.make_plan(env, _tools("boyan", "magura"), lambda c: False, scripts="/v/bin")
+    assert pl.commands == [["py", "-m", "pip", "install", "magura"]]
+    assert pl.notes and "/v/bin" in pl.notes[0] and "boyan" in pl.notes[0]
+
+
+def test_install_user_flag_follows_panteon():
+    env = Env(python="py", kind="system", packages={"panteon": {"version": "1", "user": True}})
+    pl = inst.make_plan(env, _tools("boyan"), lambda c: False)
+    assert pl.commands == [["py", "-m", "pip", "install", "boyan", "--user"]]
+
+
+def test_install_managed_and_no_pipx_are_blocked():
+    pl = inst.make_plan(Env(python="py", kind="managed"), _tools("boyan"), lambda c: False)
+    assert pl.blocked and not pl.commands
+    pl = inst.make_plan(Env(python="py", kind="pipx", pipx_name="panteon"), _tools("boyan"),
+                        lambda c: False, pipx=None)
+    assert pl.blocked and not pl.commands
+
+
+def test_install_finder_looks_in_extra_dirs(tmp_path):
+    name = "zz_pantheon_test_cmd"
+    exe = tmp_path / (name + (".exe" if os.name == "nt" else ""))
+    exe.write_text("")
+    exe.chmod(0o755)
+    assert not inst.command_finder([])(name)
+    assert inst.command_finder([str(tmp_path)])(name)

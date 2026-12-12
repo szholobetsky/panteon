@@ -3,6 +3,9 @@
   panteon status [--offline] [--json]      every copy of every tool on this computer, against PyPI
   panteon update [-y] [--dry-run] [--only a,b]   bring each copy up to PyPI's latest, the way it
                                                  was installed (pip, venv, conda, pipx)
+  panteon install [-y] [--dry-run]         put in only the tools this computer lacks (a command not
+                                           found), into panteon's own environment; pipx: shows the
+                                           commands `pipx install panteon` keeps hidden
   panteon doctor [--json]                  what this computer has and lacks: environments, PATH, git,
                                            Ollama's models by class, autostart of vyrii / syryn, ports
 """
@@ -40,6 +43,15 @@ def _shell(argv: list) -> str:
     return " ".join(f'"{a}"' if " " in str(a) else str(a) for a in argv)
 
 
+def _hint_missing() -> None:
+    """One line at the top while a tool's command is not found."""
+    from .install import missing_commands
+    miss = missing_commands()
+    if miss:
+        _out(f"Not found on this computer: {', '.join(miss)}  -> panteon install")
+        _out()
+
+
 def _gather(offline: bool):
     envs = discover()
     latest = {} if offline else pypi_latest(PACKAGES)
@@ -48,6 +60,8 @@ def _gather(offline: bool):
 
 def cmd_status(args) -> int:
     envs, latest = _gather(args.offline)
+    if not args.json:
+        _hint_missing()
     if args.json:
         _out(json.dumps({
             "latest": latest,
@@ -93,6 +107,7 @@ def _for_here(package: str) -> bool:
 
 
 def cmd_update(args) -> int:
+    _hint_missing()
     only = {norm(x) for x in args.only.split(",") if x.strip()} if args.only else None
     envs, latest = _gather(False)
     if not any(latest.values()):
@@ -142,6 +157,53 @@ def cmd_update(args) -> int:
     return 1 if failed else 0
 
 
+def cmd_install(args) -> int:
+    from . import install
+    env = install.own_env()
+    pipx = install.pipx_exe() if env.kind == "pipx" else None
+    bindir = install.pipx_bin_dir() if pipx else None
+    has = install.command_finder([bindir])
+    pl = install.make_plan(env, install.wanted(), has, pipx, install.scripts_dir(env))
+    _out(f"panteon runs in: {env.prefix}   [{HOW.get(env.kind, env.kind)}]")
+    _out(f"  present ({len(pl.present)}): {', '.join(pl.present) or '-'}")
+    if pl.absent:
+        _out(f"  not installed: {', '.join(pl.absent)}")
+    if pl.hidden:
+        _out(f"  installed, command not found: {', '.join(pl.hidden)}")
+    for n in pl.notes:
+        _out(f"  note: {n}")
+    if pl.blocked:
+        _out(f"NOT INSTALLED: {pl.blocked}")
+        return 1
+    if not pl.commands:
+        _out("Nothing to install." if not pl.notes else "Nothing panteon can install; see the note.")
+        return 0 if not pl.notes else 1
+    for c in pl.commands:
+        _out(f"  run: {_shell(c)}")
+    if args.dry_run:
+        return 0
+    if not args.yes:
+        try:
+            ans = input(f"Install {len(pl.absent) + len(pl.hidden)} tool(s)? [y/N] ")
+        except EOFError:
+            ans = ""
+        if ans.strip().lower() not in ("y", "yes", "т", "так"):
+            _out("Nothing installed.")
+            return 1
+    for c in pl.commands:
+        r = subprocess.run(c)
+        if r.returncode != 0:
+            _out(f"!!! FAILED (exit {r.returncode}): {_shell(c)}")
+            return 1
+    still = [p for p in pl.absent + pl.hidden
+             if not has(next(t.commands[0] for t in install.wanted() if t.package == p))]
+    if still:
+        _out(f"Still not found: {', '.join(still)}  (open a new terminal; pipx: pipx ensurepath)")
+        return 1
+    _out("Done: every tool's command is there.")
+    return 0
+
+
 MARK = {"ok": "ok  ", "note": "note", "warn": "WARN"}
 
 
@@ -179,6 +241,10 @@ def main(argv=None) -> int:
     u.add_argument("--dry-run", action="store_true", help="show the plan, run nothing")
     u.add_argument("--only", default="", metavar="A,B", help="only these packages")
     u.set_defaults(func=cmd_update)
+    i = sub.add_parser("install", help="put in only the tools this computer lacks")
+    i.add_argument("-y", "--yes", action="store_true", help="do not ask")
+    i.add_argument("--dry-run", action="store_true", help="show the plan, run nothing")
+    i.set_defaults(func=cmd_install)
     d = sub.add_parser("doctor", help="what this computer has and lacks for the pantheon (changes nothing)")
     d.add_argument("--json", action="store_true")
     d.set_defaults(func=cmd_doctor)

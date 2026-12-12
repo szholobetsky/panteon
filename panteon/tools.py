@@ -31,7 +31,7 @@ TOOLS = [
     Tool("yasna", ("yasna",), None, "session memory of AI agents"),
     Tool("radogast", ("radogast",), None, "context drift monitor"),
     Tool("syryn", ("syryn",), None, "Bluetooth beacon P:<ip>", ("linux",)),
-    Tool("panteon", ("panteon",), None, "this installer: status, update"),
+    Tool("panteon", ("panteon",), None, "this installer: install, status, update, doctor"),
 ]
 
 PACKAGES = [t.package for t in TOOLS]

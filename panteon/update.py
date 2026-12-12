@@ -48,7 +48,7 @@ def command(env: Env, packages: list) -> tuple[list | None, str]:
     """(argv, '') or (None, why not)."""
     if env.kind == "managed":
         return None, ("a system Python the OS manages (PEP 668): pip may not install here. "
-                      "Install the pantheon with pipx:  pipx install --include-deps panteon")
+                      "Install the pantheon with pipx:  pipx install panteon  then  panteon install")
     if env.kind == "pipx":
         exe = pipx_exe()
         if exe:

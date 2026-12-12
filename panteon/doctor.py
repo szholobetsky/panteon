@@ -55,7 +55,7 @@ def check_envs(envs) -> list[Finding]:
     out = []
     S = "Python"
     if not envs:
-        out.append(Finding(S, "warn", "no environment holds a pantheon tool", "pip install panteon  (Linux: pipx install --include-deps panteon)"))
+        out.append(Finding(S, "warn", "no environment holds a pantheon tool", "pip install panteon  (Linux: pipx install panteon, then panteon install)"))
     for e in envs:
         if e.error:
             out.append(Finding(S, "warn", f"{e.python}: could not be read ({e.error})",
@@ -69,7 +69,7 @@ def check_envs(envs) -> list[Finding]:
                                "delete that folder (pip itself ignores it)"))
         if e.kind == "managed" and e.packages:
             out.append(Finding(S, "warn", f"{e.label}: tools in a system Python the OS manages - pip cannot update them",
-                               "pipx install --include-deps panteon"))
+                               "pipx install panteon, then panteon install"))
         stale = []
         for key, info in sorted(e.packages.items()):
             if not info.get("editable"):
@@ -103,7 +103,7 @@ def check_path(envs) -> list[Finding]:
     for t in TOOLS:
         if norm(t.package) in have and t.commands and not which_all(t.commands[0]):
             out.append(Finding(S, "warn", f"{t.package} is installed but the command '{t.commands[0]}' is not on PATH",
-                               "pipx: pipx install --include-deps panteon (or pipx inject); else add the environment's Scripts/bin folder to PATH"))
+                               "panteon install  (pipx: shows the hidden commands; else says which folder to add to PATH)"))
     exe = pipx_exe()
     if exe:
         try:
