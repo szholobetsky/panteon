@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "panteon"
-version = "0.1.2"
-description = "The SIMARGL pantheon in one install: vyrii, alkonost, khors, simargl, magura, boyan, gamayun, svitovyd, mokosh, 1bcoder, yasna, radogast, syryn - and `panteon update` / `panteon status` for every copy (pip, venv, pipx)."
+version = "0.1.3"
+description = "The SIMARGL pantheon in one install: vyrii, alkonost, khors, chur, simargl, magura, boyan, gamayun, svitovyd, mokosh, 1bcoder, yasna, radogast, syryn - and `panteon update` / `panteon status` for every copy (pip, venv, pipx)."
 requires-python = ">=3.10"
 license = "MIT"
 readme = {file = "README.md", content-type = "text/markdown"}
@@ -14,7 +14,8 @@ readme = {file = "README.md", content-type = "text/markdown"}
 dependencies = [
     "vyrii>=0.1.28",
     "alkonost>=0.1.2",
-    "khors>=0.1.0",
+    "khors>=0.1.2",
+    "chur>=0.1.0",
     "simargl>=0.1.11",
     "magura>=0.1.1",
     "boyan>=0.1.0",

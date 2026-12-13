@@ -21,6 +21,7 @@ TOOLS = [
     Tool("vyrii", ("vyrii",), 5000, "local AI web UI: chat, files, tools bar, process tab"),
     Tool("alkonost", ("alkonost",), 8090, "task board and cockpit of 1bcoder's flows"),
     Tool("khors", ("khors",), None, "md document editor drawer inside vyrii / alkonost"),
+    Tool("chur", ("chur",), 8096, "projects as folders of md files: table, search, saved views"),
     Tool("simargl", ("simargl", "simargl-mcp"), 8099, "semantic search over the task history"),
     Tool("magura", ("magura",), 8092, "a term through the code; triangulation"),
     Tool("boyan", ("boyan",), 8094, "the project's own words"),
