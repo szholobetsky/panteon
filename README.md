@@ -3,7 +3,7 @@
 # panteon
 
 The SIMARGL pantheon in one install - fourteen tools for working on software with small local models -
-and four commands that keep every copy of them healthy: **install**, **status**, **update** and **doctor**.
+and five commands that keep every copy of them healthy: **install**, **status**, **update**, **doctor** and **uninstall**.
 
 panteon writes no code of its own into the tools. It is a list of the tools (the package's dependencies)
 and a small command that finds every place they are installed on this computer and looks after each one
@@ -17,6 +17,7 @@ panteon install              # only what this computer still lacks (pipx: the hi
 panteon status               # every copy of every tool here, against PyPI
 panteon update               # bring each copy up to the latest release, the way it was installed
 panteon doctor               # what this computer has and lacks: Python, PATH, Ollama's models, autostart
+panteon uninstall            # every tool off this computer, from every environment (pipx too)
 ```
 
 - **install** looks for each tool's command and puts in only those it does not find - one missing tool
@@ -33,6 +34,8 @@ panteon doctor               # what this computer has and lacks: Python, PATH, O
   environments, PATH and git, Ollama at every address the tools' settings name (and which models it has
   by class: chat, embedding, decision, vision, thinking, tools), whether vyrii and syryn start with the
   system, which pages answer on the pantheon's ports.
+- **uninstall** is update the other way round: every environment that holds a tool, each the way it was
+  installed. What the tools wrote and the libraries they pulled in stay.
 
 ## Install
 
@@ -134,6 +137,32 @@ panteon update --only vyrii,khors
 
 Pages that answer on their default ports are listed before the update: restart them after it (on Windows
 stop them first - a running program cannot be replaced).
+
+## panteon uninstall
+
+```
+panteon uninstall [-y] [--dry-run] [--only a,b] [--editable]
+```
+
+Takes every pantheon tool off this computer at once - from every environment `panteon status` finds,
+each the way it was installed. It shows the plan and asks first.
+
+| where the tool is | what is run |
+|---|---|
+| a pipx venv of its own (`pipx install vyrii`, `pipx install panteon`) | `pipx uninstall <venv>` - the venv, its commands, everything injected into it |
+| another pipx venv that holds it | `pipx uninject <venv> <tools>` |
+| a venv, a conda env, a Python of its own | `<python> -m pip uninstall -y <tools>` |
+| a system Python the OS manages (PEP 668) | nothing - pip refuses it; the OS's package manager put it there |
+| an editable install (`pip install -e`, a git clone) | kept; `--editable` takes pip's link away, the clone stays on disk |
+
+`--only vyrii,gamayun` takes away only those (a command's name is enough: gamayun = gamayun-ontology);
+a pipx venv then stays and loses only them.
+
+Never removed: what the tools wrote (`~/.vyrii`, `~/.chur`, a project's `.simargl`, `.chur` ...) and the
+libraries they pulled in (flask, numpy ...). Stop the pages that are running first: they are listed, and on
+Windows a running program cannot be removed. For the same reason panteon's own environment comes last and,
+on Windows, its very last step (`pipx uninstall panteon`, or pip uninstall of panteon itself) is printed
+for you to run once panteon has finished.
 
 ## panteon doctor
 

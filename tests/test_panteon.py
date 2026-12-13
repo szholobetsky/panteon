@@ -339,3 +339,60 @@ def test_install_finder_looks_in_extra_dirs(tmp_path):
     exe.chmod(0o755)
     assert not inst.command_finder([])(name)
     assert inst.command_finder([str(tmp_path)])(name)
+
+
+# ── uninstall ────────────────────────────────────────────────────────────────
+from panteon import uninstall as un
+
+
+def _e(kind, prefix, pk, name="", has_pip=True):
+    return Env(python=prefix + "/python", prefix=prefix, kind=kind, pipx_name=name,
+               has_pip=has_pip, packages={k: {"version": "1", **v} for k, v in pk.items()})
+
+
+def test_uninstall_pipx_whole_venvs_and_own_last_by_hand_on_windows():
+    own = _e("pipx", "/px/panteon", {"panteon": {}, "vyrii": {}, "chur": {}}, "panteon")
+    alone = _e("pipx", "/px/yasna", {"yasna": {}}, "yasna")
+    steps = un.plan([own, alone], "pipx", platform="win32", prefix="/px/panteon")
+    assert [s.env.pipx_name for s in steps] == ["yasna", "panteon"]          # own environment last
+    assert steps[0].commands == [["pipx", "uninstall", "yasna"]]
+    assert steps[1].own and steps[1].commands == []
+    assert steps[1].by_hand == [["pipx", "uninstall", "panteon"]]           # a running venv cannot go
+    linux = un.plan([own], "pipx", platform="linux", prefix="/px/panteon")
+    assert linux[0].commands == [["pipx", "uninstall", "panteon"]] and not linux[0].by_hand
+
+
+def test_uninstall_foreign_pipx_venv_gets_uninject():
+    v = _e("pipx", "/px/mytools", {"vyrii": {}, "khors": {}}, "mytools")
+    st = un.plan([v], "pipx", prefix="/elsewhere")[0]
+    assert st.commands == [["pipx", "uninject", "mytools", "khors", "vyrii"]]
+
+
+def test_uninstall_only_keeps_the_venv():
+    own = _e("pipx", "/px/panteon", {"panteon": {}, "vyrii": {}}, "panteon")
+    st = un.plan([own], "pipx", only=un.by_command({"vyrii"}), prefix="/x")[0]
+    assert st.commands == [["pipx", "uninject", "panteon", "vyrii"]]
+
+
+def test_uninstall_editable_kept_unless_asked():
+    v = _e("venv", "/v", {"vyrii": {"editable": True, "source": "file:///c/Projects/vyrii"}, "yasna": {}})
+    st = un.plan([v], None, prefix="/x")[0]
+    assert st.remove == ["yasna"] and st.kept[0][0] == "vyrii"
+    assert st.commands == [["/v/python", "-m", "pip", "uninstall", "-y", "yasna"]]
+    st = un.plan([v], None, editable=True, prefix="/x")[0]
+    assert st.remove == ["vyrii", "yasna"]
+
+
+def test_uninstall_own_pip_env_panteon_by_hand_on_windows():
+    v = _e("system", "/py", {"panteon": {}, "vyrii": {}})
+    st = un.plan([v], None, platform="win32", prefix="/py")[0]
+    assert st.commands == [["/py/python", "-m", "pip", "uninstall", "-y", "vyrii"]]
+    assert st.by_hand == [["/py/python", "-m", "pip", "uninstall", "-y", "panteon"]]
+
+
+def test_uninstall_managed_blocked_and_names():
+    st = un.plan([_e("managed", "/usr", {"vyrii": {}})], None, prefix="/x")[0]
+    assert st.blocked and not st.commands
+    assert un.by_command({"gamayun"}) == {"gamayun-ontology"}
+    assert un.unknown({"gamayun", "vyrii", "nope"}) == ["nope"]
+    assert un.plan([_e("venv", "/v", {})], None, prefix="/x") == []

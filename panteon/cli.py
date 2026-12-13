@@ -6,7 +6,11 @@
   panteon install [-y] [--dry-run]         put in only the tools this computer lacks (a command not
                                            found), into panteon's own environment; pipx: shows the
                                            commands `pipx install panteon` keeps hidden
-  panteon doctor [--json]                  what this computer has and lacks: environments, PATH, git,
+  panteon uninstall [-y] [--dry-run] [--only a,b] [--editable]
+                                           every tool off this computer, from every environment, the
+                                           way it was installed (pipx uninstall / uninject, pip
+                                           uninstall); the tools' data and libraries stay
+  panteon doctor [--json]                 what this computer has and lacks: environments, PATH, git,
                                            Ollama's models by class, autostart of vyrii / syryn, ports
 """
 from __future__ import annotations
@@ -204,6 +208,71 @@ def cmd_install(args) -> int:
     return 0
 
 
+def cmd_uninstall(args) -> int:
+    from . import uninstall as un
+    from .envs import pipx_exe
+    only = {norm(x) for x in args.only.split(",") if x.strip()} if args.only else None
+    bad = un.unknown(only)
+    if bad:
+        _out(f"Not a pantheon tool: {', '.join(bad)}")
+        return 2
+    steps = un.plan(discover(), pipx_exe(), editable=args.editable, only=un.by_command(only))
+    if not steps:
+        _out("No pantheon tool is installed on this computer.")
+        return 0
+    for s in steps:
+        _out(f"{s.env.label}   [{HOW.get(s.env.kind, s.env.kind)}]" + ("   (panteon runs here)" if s.own else ""))
+        if s.remove:
+            _out(f"  remove: {', '.join(s.remove)}")
+        for p, why in s.kept:
+            _out(f"  {p:<18} kept: {why}")
+        if s.blocked:
+            _out(f"  NOT REMOVED: {s.blocked}")
+        for c in s.commands:
+            _out(f"  run: {_shell(c)}")
+        for c in s.by_hand:
+            _out(f"  you run it after: {_shell(c)}")
+        _out()
+    todo = [s for s in steps if s.commands]
+    by_hand = [c for s in steps for c in s.by_hand]
+    if not todo and not by_hand:
+        _out("Nothing panteon can remove; see above.")
+        return 1 if any(s.blocked for s in steps) else 0
+    _out("Not removed: what the tools wrote (~/.vyrii, ~/.chur, the projects' .simargl, .chur ...), "
+         "and the libraries they pulled in (flask, numpy ...).")
+    pages = running_pages()
+    if pages:
+        _out("Running now - stop them first (on Windows a running program cannot be removed): "
+             + ", ".join(f"{p} :{port}" for p, port in pages))
+    if args.dry_run:
+        return 0
+    if todo and not args.yes:
+        try:
+            ans = input(f"Remove {sum(len(s.remove) for s in steps if s.commands or s.by_hand)} "
+                        f"package(s) from {len(todo)} environment(s)? [y/N] ")
+        except EOFError:
+            ans = ""
+        if ans.strip().lower() not in ("y", "yes", "т", "так"):
+            _out("Nothing removed.")
+            return 1
+    failed = 0
+    for s in todo:
+        _out(f"== {s.env.label}")
+        for c in s.commands:
+            r = subprocess.run(c)
+            if r.returncode != 0:
+                failed += 1
+                _out(f"!!! FAILED (exit {r.returncode}): {_shell(c)}")
+                break
+    if by_hand:
+        _out()
+        _out("panteon cannot remove itself while it runs (Windows). Last step - run it yourself:")
+        for c in by_hand:
+            _out(f"  {_shell(c)}")
+    _out("Done." if not failed else f"{failed} environment(s) failed - see above.")
+    return 1 if failed else 0
+
+
 MARK = {"ok": "ok  ", "note": "note", "warn": "WARN"}
 
 
@@ -245,6 +314,14 @@ def main(argv=None) -> int:
     i.add_argument("-y", "--yes", action="store_true", help="do not ask")
     i.add_argument("--dry-run", action="store_true", help="show the plan, run nothing")
     i.set_defaults(func=cmd_install)
+    x = sub.add_parser("uninstall", help="take every pantheon tool off this computer, in every environment "
+                       "(pip, venv, conda, pipx); the tools' data stays")
+    x.add_argument("-y", "--yes", action="store_true", help="do not ask")
+    x.add_argument("--dry-run", action="store_true", help="show the plan, run nothing")
+    x.add_argument("--only", default="", metavar="A,B", help="only these tools")
+    x.add_argument("--editable", action="store_true",
+                   help="also editable installs (a developer's clone: pip's link goes, the clone stays)")
+    x.set_defaults(func=cmd_uninstall)
     d = sub.add_parser("doctor", help="what this computer has and lacks for the pantheon (changes nothing)")
     d.add_argument("--json", action="store_true")
     d.set_defaults(func=cmd_doctor)
