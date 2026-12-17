@@ -177,6 +177,24 @@ def test_plan_only():
     assert [u[0] for u in st.upgrades] == ["simargl"]
 
 
+@pytest.mark.parametrize("kind, packages, code, says", [
+    ("system", {"vyrii": {"version": "0.1.28"}}, 0, "Nothing newer on PyPI"),
+    ("managed", {"vyrii": {"version": "0.1.20"}}, 1, "see NOT UPDATED above"),
+    ("venv", {"magura": {"version": "0.1.0"}}, 1, "PyPI did not answer about some"),
+    ("venv", {"boyan": {"version": "0.0.1", "editable": True}}, 0, "Nothing newer on PyPI"),
+])
+def test_update_says_what_it_compared(monkeypatch, capsys, kind, packages, code, says):
+    import argparse
+    from panteon import cli
+    monkeypatch.setattr(cli, "_hint_missing", lambda: None)
+    monkeypatch.setattr(cli, "_gather", lambda offline: ([_env(kind, packages)], LATEST))
+    assert cli.cmd_update(argparse.Namespace(only=None, dry_run=False, yes=True)) == code
+    out = capsys.readouterr().out
+    assert says in out
+    if kind == "system":
+        assert "0.1.28   (PyPI: 0.1.28)" in out
+
+
 def test_probe_reads_this_python():
     info = envs.probe(sys.executable)
     assert os.path.normcase(info["prefix"]) == os.path.normcase(sys.prefix)

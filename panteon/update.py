@@ -16,6 +16,7 @@ class Step:
     env: Env
     upgrades: list = field(default_factory=list)   # (package, installed, latest)
     skipped: list = field(default_factory=list)    # (package, why)
+    current: list = field(default_factory=list)    # (package, installed, latest): nothing newer on PyPI
     command: list | None = None
     blocked: str = ""                              # why nothing can be run here
 
@@ -36,6 +37,8 @@ def plan(envs: list[Env], latest: dict, only: set | None = None) -> list[Step]:
                 st.skipped.append((pkg, "not found on PyPI (or no network)"))
             elif newer(lv, info.get("version")):
                 st.upgrades.append((pkg, info.get("version"), lv))
+            else:
+                st.current.append((pkg, info.get("version"), lv))
         if st.upgrades:
             st.command, st.blocked = command(env, [p for p, _, _ in st.upgrades])
         if env.error:

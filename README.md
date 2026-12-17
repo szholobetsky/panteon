@@ -135,6 +135,9 @@ panteon update --only vyrii,khors
 | a system Python the OS manages (PEP 668) | nothing - pip refuses it; panteon never adds `--break-system-packages` and says to use pipx |
 | an editable install (`pip install -e`, a git clone) | skipped - pip would put the PyPI copy in place of the clone |
 
+Every package is shown with its version here and the one on PyPI, also when nothing is newer. A version that is
+only in a tool's repository, not released to PyPI yet, is not seen.
+
 Pages that answer on their default ports are listed before the update: restart them after it (on Windows
 stop them first - a running program cannot be replaced).
 

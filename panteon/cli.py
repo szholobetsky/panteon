@@ -120,11 +120,13 @@ def cmd_update(args) -> int:
     steps = plan(envs, latest, only)
     todo = [s for s in steps if s.command]
     for s in steps:
-        if not (s.upgrades or s.skipped or s.blocked):
+        if not (s.upgrades or s.skipped or s.blocked or s.current):
             continue
         _out(f"{s.env.label}   [{HOW.get(s.env.kind, s.env.kind)}]")
         for p, old, new in s.upgrades:
             _out(f"  {p:<18} {old} -> {new}")
+        for p, have, lv in s.current:
+            _out(f"  {p:<18} {have}   (PyPI: {lv})")
         for p, why in s.skipped:
             _out(f"  {p:<18} skipped: {why}")
         if s.blocked:
@@ -133,7 +135,13 @@ def cmd_update(args) -> int:
             _out(f"  run: {_shell(s.command)}")
         _out()
     if not todo:
-        _out("Everything that can be updated is up to date.")
+        if any(s.blocked for s in steps):
+            _out("Nothing was updated - see NOT UPDATED above.")
+            return 1
+        if any(why.startswith("not found on PyPI") for s in steps for _, why in s.skipped):
+            _out("Nothing was updated; PyPI did not answer about some packages - see above.")
+            return 1
+        _out("Nothing newer on PyPI: the versions above were compared with it just now.")
         return 0
     pages = running_pages()
     if pages:
